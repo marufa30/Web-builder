@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AI Website Builder Pro | Multi-Page</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { 
+            min-height: 100dvh; 
+            display: flex; 
+            flex-direction: column; 
+            overflow: hidden; 
+            background-color: #0f172a;
+            color: white;
+        }
+        .glass-sidebar { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); }
+        .code-editor { font-family: 'Fira Code', monospace; tab-size: 4; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body>
+
+    <div class="flex flex-1 overflow-hidden">
+        <aside class="w-64 glass-sidebar border-r border-slate-700 flex flex-col flex-shrink-0 hidden md:flex z-20 transition-all duration-300" id="sidebar">
+            <div class="p-4 flex items-center justify-between">
+                <button onclick="createNewProject()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 transition-all shadow-lg shadow-blue-900/20">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i> New Project
+                </button>
+            </div>
+            
+            <div id="projectList" class="flex-1 overflow-y-auto px-2 space-y-1">
+                </div>
+
+            <div class="p-4 border-t border-slate-700">
+                <button onclick="toggleSettings(true)" class="flex items-center gap-3 text-slate-400 hover:text-white transition-colors w-full p-2 rounded-md hover:bg-slate-800">
+                    <i data-lucide="settings" class="w-5 h-5"></i> Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 flex flex-col bg-slate-900 relative min-w-0">
+            <header class="h-14 border-b border-slate-700 flex items-center justify-between px-4 bg-slate-900/80 flex-shrink-0 z-10">
+                <div class="flex items-center gap-4">
+                    <button class="md:hidden text-slate-400 hover:text-white" onclick="document.getElementById('sidebar').classList.toggle('hidden')">
+                        <i data-lucide="menu"></i>
+                    </button>
+                    <div class="hidden sm:flex gap-2">
+                        <div class="w-3 h-3 rounded-full bg-red-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-500"></div>
+                    </div>
+                </div>
+
+                <div class="flex bg-slate-800 rounded-lg p-1 border border-slate-700">
+                    <button onclick="setView('preview')" id="btn-preview" class="px-4 py-1.5 rounded-md text-sm font-medium bg-slate-700 text-white shadow-sm transition-all">Preview</button>
+                    <button onclick="setView('code')" id="btn-code" class="px-4 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-white transition-all">Code</button>
+                </div>
+
+                <button onclick="downloadCode()" class="flex items-center gap-2 bg-slate-800 border border-slate-700 hover:bg-slate-700 px-3 py-1.5 rounded-md text-sm transition-colors text-slate-300">
+                    <i data-lucide="download" class="w-4 h-4"></i> <span class="hidden sm:inline" id="download-text">Download</span>
+                </button>
+            </header>
+
+            <div class="h-11 bg-slate-800/50 border-b border-slate-700 flex items-center px-2 flex-shrink-0 overflow-x-auto" id="pageTabsContainer">
+                <div id="pageTabs" class="flex gap-1 items-center h-full">
+                    </div>
+                <button onclick="addNewPage()" class="ml-2 p-1.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded-md transition-colors flex items-center gap-1 text-xs font-medium" title="Add new page">
+                    <i data-lucide="plus" class="w-4 h-4"></i> New Page
+                </button>
+            </div>
+
+            <div class="flex-1 relative overflow-hidden bg-white">
+                <iframe id="preview-frame" class="w-full h-full border-none"></iframe>
+                <textarea id="code-viewer" class="absolute inset-0 w-full h-full bg-slate-950 text-emerald-400 p-6 code-editor hidden outline-none resize-none leading-relaxed" spellcheck="false" onchange="syncCodeEdit()"></textarea>
+                
+                <div id="loader" class="absolute inset-0 bg-slate-900/90 hidden items-center justify-center z-50 backdrop-blur-sm">
+                    <div class="text-center">
+                        <div class="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4 shadow-lg shadow-blue-500/20"></div>
+                        <p class="text-slate-300 animate-pulse font-medium">Engineering your code...</p>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="p-3 bg-slate-900 border-t border-slate-700 flex-shrink-0 z-10">
+                <div class="max-w-5xl mx-auto flex gap-3 bg-slate-800 p-2 rounded-xl border border-slate-600 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition-all shadow-inner">
+                    <textarea id="promptInput" rows="1" placeholder="Describe updates for the current page, or a new site..." class="flex-1 bg-transparent border-none outline-none text-white resize-none py-2 px-3 placeholder-slate-500" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); generate(); }"></textarea>
+                    <button onclick="generate()" class="bg-blue-600 hover:bg-blue-500 p-3 rounded-lg transition-colors self-end shadow-md shadow-blue-900/50">
+                        <i data-lucide="send" class="w-5 h-5 text-white"></i>
+                    </button>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="settingsModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-[100]">
+        <div class="bg-slate-800 border border-slate-700 w-full max-w-md p-6 rounded-2xl shadow-2xl m-4">
+            <h2 class="text-xl font-bold mb-5 flex items-center gap-2 text-white">
+                <i data-lucide="sliders" class="w-6 h-6 text-blue-400"></i> API Settings
+            </h2>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1 tracking-wider">OpenRouter Endpoint</label>
+                    <input id="setting-url" type="text" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm outline-none focus:border-blue-500 text-slate-200 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1 tracking-wider">API Key</label>
+                    <input id="setting-key" type="password" placeholder="sk-or-..." class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm outline-none focus:border-blue-500 text-slate-200 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-1 tracking-wider">Model ID</label>
+                    <input id="setting-model" type="text" class="w-full bg-slate-900 border border-slate-600 rounded-lg p-3 text-sm outline-none focus:border-blue-500 text-slate-200 transition-colors">
+                </div>
+            </div>
+            <div class="mt-8 flex gap-3">
+                <button onclick="saveSettings()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white py-2.5 rounded-lg font-bold transition-all shadow-lg shadow-blue-900/30">Save Changes</button>
+                <button onclick="toggleSettings(false)" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white py-2.5 rounded-lg font-bold transition-all">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Constants & Core Setup
+        const SYSTEM_PROMPT = "You are an expert web developer. Output ONLY raw, valid HTML code starting with <!DOCTYPE html>. Include Tailwind CSS via CDN. Do not include markdown blocks like ```html. Ensure responsive design. If updating existing code, return the FULL updated file, not just snippets.";
+        
+        let state = {
+            projects: [],
+            currentProjectId: null,
+            settings: { url: "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)", key: "", model: "deepseek/deepseek-r1:free" }
+        };
+
+        // Initialization & Migration
+        function init() {
+            lucide.createIcons();
+            
+            // Load and migrate state
+            const savedSettings = localStorage.getItem('settings');
+            if (savedSettings) state.settings = JSON.parse(savedSettings);
+            
+            const savedProjects = localStorage.getItem('projects');
+            if (savedProjects) {
+                let parsedProjects = JSON.parse(savedProjects);
+                // MIGRATION LOGIC: Convert old v1 {code: '...'} to v2 {pages: {'index.html': '...'}, activePage: 'index.html'}
+                state.projects = parsedProjects.map(p => {
+                    if (p.code !== undefined && !p.pages) {
+                        return { id: p.id, name: p.name, pages: { 'index.html': p.code }, activePage: 'index.html' };
+                    }
+                    return p;
+                });
+            }
+
+            // Populate Settings UI
+            document.getElementById('setting-url').value = state.settings.url;
+            document.getElementById('setting-key').value = state.settings.key;
+            document.getElementById('setting-model').value = state.settings.model;
+            
+            if(state.projects.length > 0) {
+                loadProject(state.projects[0].id);
+            } else {
+                createNewProject(false); // create blank project silently
+            }
+        }
+
+        // --- Core AI Logic ---
+        async function generate() {
+            const prompt = document.getElementById('promptInput').value.trim();
+            if (!prompt) return;
+            if (!state.settings.key) {
+                alert("Please enter an API Key in Settings first.");
+                toggleSettings(true);
+                return;
+            }
+
+            const proj = getActiveProject();
+            const currentCode = proj ? proj.pages[proj.activePage] : "";
+            
+            // Context Builder
+            let messages = [{ role: "system", content: SYSTEM_PROMPT }];
+            if (currentCode && currentCode.includes("<html")) {
+                messages.push({ role: "user", content: `CURRENT CODE FOR ${proj.activePage}:\n\n${currentCode}` });
+                messages.push({ role: "user", content: `UPDATE INSTRUCTIONS: ${prompt}` });
+            } else {
+                messages.push({ role: "user", content: prompt });
+            }
+
+            setLoading(true);
+            try {
+                const response = await fetch(state.settings.url, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${state.settings.key}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        model: state.settings.model,
+                        messages: messages
+                    })
+                });
+
+                // Anti-Crash JSON Logic
+                const rawText = await response.text();
+                if (!response.ok) {
+                    alert("API Error: " + rawText);
+                    setLoading(false);
+                    return;
+                }
+
+                const data = JSON.parse(rawText);
+                let generatedCode = data.choices[0].message.content.replace(/```html|```/gi, "").trim();
+                
+                // Fallback for models that still output markdown despite system prompt
+                if (generatedCode.startsWith("html\n")) generatedCode = generatedCode.substring(5);
+
+                handleGenerationResult(prompt, generatedCode);
+                document.getElementById('promptInput').value = "";
+            } catch (err) {
+                alert("Network/Logic Error: " + err.message);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        // --- State Management ---
+        function getActiveProject() {
+            return state.projects.find(p => p.id === state.currentProjectId);
+        }
+
+        function handleGenerationResult(prompt, code) {
+            let proj = getActiveProject();
+            
+            if (!proj || !proj.activePage) {
+                // Should theoretically never happen due to silent init creation, but safe fallback
+                proj = {
+                    id: Date.now(),
+                    name: prompt.substring(0, 20) + "...",
+                    pages: { 'index.html': code },
+                    activePage: 'index.html'
+                };
+                state.projects.unshift(proj);
+                state.currentProjectId = proj.id;
+            } else {
+                // Update current page
+                if (proj.name === "New Project") proj.name = prompt.substring(0, 20) + "...";
+                proj.pages[proj.activePage] = code;
+            }
+            
+            saveToDisk();
+            refreshUI();
+        }
+
+        function createNewProject(triggerUI = true) {
+            const newProj = {
+                id: Date.now(),
+                name: "New Project",
+                pages: { 'index.html': '' },
+                activePage: 'index.html'
+            };
+            state.projects.unshift(newProj);
+            state.currentProjectId = newProj.id;
+            saveToDisk();
+            if(triggerUI) {
+                document.getElementById('promptInput').value = "";
+                refreshUI();
+            }
+        }
+
+        function loadProject(id) {
+            state.currentProjectId = id;
+            document.getElementById('promptInput').value = "";
+            refreshUI();
+        }
+
+        function deleteProject(e, id) {
+            e.stopPropagation();
+            state.projects = state.projects.filter(p => p.id !== id);
+            if (state.currentProjectId === id) {
+                state.currentProjectId = state.projects.length > 0 ? state.projects[0].id : null;
+            }
+            if (!state.currentProjectId) createNewProject(false);
+            saveToDisk();
+            refreshUI();
+        }
+
+        // --- Multi-Page Logic ---
+        function addNewPage() {
+            const proj = getActiveProject();
+            if (!proj) return;
+            
+            let pageName = prompt("Enter file name (e.g., about.html):", "new-page.html");
+            if (!pageName) return;
+            pageName = pageName.trim().toLowerCase().replace(/[^a-z0-9.-]/g, '-');
+            if (!pageName.endsWith('.html')) pageName += '.html';
+
+            if (proj.pages[pageName]) {
+                alert("A page with that name already exists in this project.");
+                return;
+            }
+
+            proj.pages[pageName] = `\n`;
+            proj.activePage = pageName;
+            saveToDisk();
+            refreshUI();
+        }
+
+        function switchPage(pageName) {
+            const proj = getActiveProject();
+            if (!proj) return;
+            proj.activePage = pageName;
+            saveToDisk();
+            refreshUI();
+            
+            // Mobile: close sidebar if open when switching pages
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('hidden');
+            }
+        }
+
+        function deletePage(e, pageName) {
+            e.stopPropagation();
+            const proj = getActiveProject();
+            if (!proj || Object.keys(proj.pages).length <= 1) {
+                alert("Cannot delete the last page of a project.");
+                return;
+            }
+            
+            if (confirm(`Delete ${pageName}?`)) {
+                delete proj.pages[pageName];
+                if (proj.activePage === pageName) {
+                    proj.activePage = Object.keys(proj.pages)[0];
+                }
+                saveToDisk();
+                refreshUI();
+            }
+        }
+
+        function syncCodeEdit() {
+            const proj = getActiveProject();
+            if (!proj) return;
+            proj.pages[proj.activePage] = document.getElementById('code-viewer').value;
+            document.getElementById('preview-frame').srcdoc = proj.pages[proj.activePage];
+            saveToDisk();
+        }
+
+        // --- UI Rendering ---
+        function refreshUI() {
+            renderProjectList();
+            renderPageTabs();
+            
+            const proj = getActiveProject();
+            if (proj && proj.activePage) {
+                const code = proj.pages[proj.activePage] || "";
+                document.getElementById('preview-frame').srcdoc = code;
+                document.getElementById('code-viewer').value = code;
+                document.getElementById('download-text').textContent = proj.activePage;
+            } else {
+                document.getElementById('preview-frame').srcdoc = "";
+                document.getElementById('code-viewer').value = "";
+                document.getElementById('download-text').textContent = "Download";
+            }
+        }
+
+        function renderProjectList() {
+            const list = document.getElementById('projectList');
+            list.innerHTML = state.projects.map(p => `
+                <div onclick="loadProject(${p.id})" class="group flex items-center justify-between p-3 rounded-lg cursor-pointer transition-all ${state.currentProjectId === p.id ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-medium' : 'hover:bg-slate-800 text-slate-400 border border-transparent'}">
+                    <span class="truncate text-sm flex-1 mr-2">${p.name}</span>
+                    <button onclick="deleteProject(event, ${p.id})" class="opacity-0 group-hover:opacity-100 hover:text-red-400 transition-opacity p-1 rounded hover:bg-slate-700/50">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function renderPageTabs() {
+            const tabsContainer = document.getElementById('pageTabs');
+            const proj = getActiveProject();
+            
+            if (!proj) {
+                tabsContainer.innerHTML = '';
+                return;
+            }
+
+            tabsContainer.innerHTML = Object.keys(proj.pages).map(pageName => {
+                const isActive = proj.activePage === pageName;
+                return `
+                <div onclick="switchPage('${pageName}')" class="group flex items-center gap-2 px-3 py-1.5 rounded-md text-sm cursor-pointer transition-colors whitespace-nowrap ${isActive ? 'bg-slate-700 text-blue-400 border border-slate-600 shadow-sm' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/50 border border-transparent'}">
+                    <i data-lucide="file-code-2" class="w-3.5 h-3.5 ${isActive ? 'text-blue-400' : 'text-slate-500'}"></i>
+                    <span>${pageName}</span>
+                    ${Object.keys(proj.pages).length > 1 ? `
+                    <button onclick="deletePage(event, '${pageName}')" class="${isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} hover:text-red-400 ml-1 transition-opacity">
+                        <i data-lucide="x" class="w-3 h-3"></i>
+                    </button>` : ''}
+                </div>
+            `}).join('');
+            lucide.createIcons();
+        }
+
+        // --- Utilities ---
+        function setView(view) {
+            const isPreview = view === 'preview';
+            document.getElementById('preview-frame').classList.toggle('hidden', !isPreview);
+            document.getElementById('code-viewer').classList.toggle('hidden', isPreview);
+            
+            document.getElementById('btn-preview').className = isPreview ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-700 text-white shadow-sm' : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-white';
+            document.getElementById('btn-code').className = !isPreview ? 'px-4 py-1.5 rounded-md text-sm font-medium bg-slate-700 text-white shadow-sm' : 'px-4 py-1.5 rounded-md text-sm font-medium text-slate-400 hover:text-white';
+        }
+
+        function toggleSettings(show) {
+            document.getElementById('settingsModal').style.display = show ? 'flex' : 'none';
+        }
+
+        function saveSettings() {
+            state.settings = {
+                url: document.getElementById('setting-url').value.trim(),
+                key: document.getElementById('setting-key').value.trim(),
+                model: document.getElementById('setting-model').value.trim()
+            };
+            localStorage.setItem('settings', JSON.stringify(state.settings));
+            toggleSettings(false);
+        }
+
+        function saveToDisk() {
+            localStorage.setItem('projects', JSON.stringify(state.projects));
+        }
+
+        function setLoading(isLoading) {
+            document.getElementById('loader').style.display = isLoading ? 'flex' : 'none';
+        }
+
+        function downloadCode() {
+            const proj = getActiveProject();
+            if (!proj || !proj.activePage) return alert("No active page to download!");
+            
+            const code = proj.pages[proj.activePage];
+            if (!code) return alert("Page is empty!");
+            
+            const blob = new Blob([code], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = proj.activePage;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Run
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
